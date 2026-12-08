@@ -1,0 +1,13 @@
+# Build artifacts
+.build/
+build/
+*.xcodeproj/
+
+# macOS
+.DS_Store
+
+# Local runtime data
+*.log
+
+# Test build directory (uses the Xcode toolchain)
+.build-tests/
