@@ -7,14 +7,26 @@ public struct AppPaths: Equatable, Sendable {
     public static let defaultFolderName = "BingWallpaperMac"
 
     public let supportDirectory: URL
+    /// Directory that holds the login LaunchAgent, normally ~/Library/LaunchAgents.
+    public let launchAgentsDirectory: URL
 
     public init(supportDirectory: URL) {
+        self.init(supportDirectory: supportDirectory, launchAgentsDirectory: AppPaths.defaultLaunchAgentsDirectory())
+    }
+
+    /// Test seam: let the login item live outside ~/Library/LaunchAgents.
+    public init(supportDirectory: URL, launchAgentsDirectory: URL) {
         self.supportDirectory = supportDirectory
+        self.launchAgentsDirectory = launchAgentsDirectory
     }
 
     /// Default layout under the user's Application Support directory.
     public init() {
         self.init(supportDirectory: AppPaths.defaultSupportDirectory())
+    }
+
+    public static func defaultLaunchAgentsDirectory() -> URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
     }
 
     public static func defaultSupportDirectory() -> URL {
@@ -30,9 +42,7 @@ public struct AppPaths: Equatable, Sendable {
     public var logFile: URL { logsDirectory.appendingPathComponent("bingwallpaper.log") }
     public var lockFile: URL { supportDirectory.appendingPathComponent("instance.lock") }
     public var launchAgentFile: URL {
-        let launchAgents = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/LaunchAgents", isDirectory: true)
-        return launchAgents.appendingPathComponent("\(AppInfo.launchAgentLabel).plist")
+        launchAgentsDirectory.appendingPathComponent("\(AppInfo.launchAgentLabel).plist")
     }
 
     /// Create every directory the app writes to.

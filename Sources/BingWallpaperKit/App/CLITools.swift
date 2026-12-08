@@ -40,20 +40,49 @@ public enum CLITools {
         return printJSON(["ok": true, "settingsFile": paths.settingsFile.path, "settings": json])
     }
 
+    /// Dumps the *real* NSMenu built by `MenuBarController` (headless: no run loop).
+    @MainActor
+    public static func dumpStatusMenu(paths: AppPaths) -> Int32 {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.accessory)
+        let store = SettingsStore(paths: paths)
+        let controller = MenuBarController(delegate: nil)
+        controller.update(menuState(from: store))
+        print(controller.debugMenuDescription())
+        return 0
+    }
+
     public static func dumpMenu(paths: AppPaths) -> Int32 {
         let store = SettingsStore(paths: paths)
-        let state = MenuState(
-            copyright: store.settings.lastCopyright,
-            copyrightLink: store.settings.lastCopyrightLink.flatMap(URL.init(string:)),
-            imageTitle: store.settings.lastImageTitle,
-            dayKey: store.settings.lastImageDayKey,
-            lastUpdated: store.settings.lastUpdated,
-            launchAtLogin: store.settings.launchAtLogin,
-            syncLockScreen: store.settings.syncLockScreen,
-            hasCurrentWallpaper: store.settings.lastSavedWallpaperPath.map { FileManager.default.fileExists(atPath: $0) } ?? false
-        )
-        print(MenuBuilder.describe(MenuBuilder.items(for: state)))
+        print(MenuBuilder.describe(MenuBuilder.items(for: menuState(from: store))))
         return 0
+    }
+
+    private static func menuState(from store: SettingsProviding) -> MenuState {
+        let settings = store.settings
+        return MenuState(
+            copyright: settings.lastCopyright,
+            copyrightLink: settings.lastCopyrightLink.flatMap(URL.init(string:)),
+            imageTitle: settings.lastImageTitle,
+            dayKey: settings.lastImageDayKey,
+            lastUpdated: settings.lastUpdated,
+            lastUpdatedText: settings.lastUpdated.map(TimeFormatting.shortDateTime),
+            launchAtLogin: settings.launchAtLogin,
+            syncLockScreen: settings.syncLockScreen,
+            hasCurrentWallpaper: settings.lastSavedWallpaperPath.map { FileManager.default.fileExists(atPath: $0) } ?? false
+        )
+    }
+
+    public static func setMarket(code: String, paths: AppPaths) -> Int32 {
+        let store = SettingsStore(paths: paths)
+        store.update { $0.market = code }
+        return printJSON(["ok": true, "market": code, "resolvedMarket": BingMarket.resolve(code)])
+    }
+
+    public static func setResolution(_ resolution: ImageResolution, paths: AppPaths) -> Int32 {
+        let store = SettingsStore(paths: paths)
+        store.update { $0.resolution = resolution }
+        return printJSON(["ok": true, "resolution": resolution.rawValue])
     }
 
     public static func setLaunchAtLogin(enabled: Bool, paths: AppPaths) -> Int32 {

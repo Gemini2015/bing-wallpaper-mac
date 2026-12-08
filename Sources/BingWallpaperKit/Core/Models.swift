@@ -20,6 +20,10 @@ public enum AppInfo {
 public struct BingImage: Equatable, Sendable {
     /// Absolute URL of the image that should be downloaded.
     public let url: URL
+    /// Fallback URL (usually the archive provided 1920x1080 variant) used when
+    /// `url` cannot be downloaded, e.g. because the requested resolution is not
+    /// published for today's image.
+    public let fallbackURL: URL?
     /// Bing's `urlbase`, e.g. `/th?id=OHR.LaplandTree_EN-US7910101091`.
     public let urlBase: String
     /// Copyright / credit line, e.g. "Snow-covered forest ..., Finland (© ...)".
@@ -35,6 +39,7 @@ public struct BingImage: Equatable, Sendable {
 
     public init(
         url: URL,
+        fallbackURL: URL? = nil,
         urlBase: String,
         copyright: String,
         copyrightLink: URL?,
@@ -43,6 +48,7 @@ public struct BingImage: Equatable, Sendable {
         endDate: String? = nil
     ) {
         self.url = url
+        self.fallbackURL = fallbackURL
         self.urlBase = urlBase
         self.copyright = copyright
         self.copyrightLink = copyrightLink

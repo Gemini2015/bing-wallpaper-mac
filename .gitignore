@@ -1,5 +1,6 @@
 # Build artifacts
 .build/
+.build-*/
 build/
 *.xcodeproj/
 
@@ -11,3 +12,6 @@ build/
 
 # Test build directory (uses the Xcode toolchain)
 .build-tests/
+
+# Generated icon intermediates (regenerate with: swift scripts/make_icon.swift)
+Resources/AppIcon.iconset/

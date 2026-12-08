@@ -38,8 +38,16 @@ public enum AppMain {
             return CLITools.printSettings(paths: paths)
         case .setLaunchAtLogin(let enabled, _):
             return CLITools.setLaunchAtLogin(enabled: enabled, paths: paths)
+        case .setMarket(let code, _):
+            return CLITools.setMarket(code: code, paths: paths)
+        case .setResolution(let resolution, _):
+            return CLITools.setResolution(resolution, paths: paths)
         case .dumpMenu:
             return CLITools.dumpMenu(paths: paths)
+        case .dumpStatusMenu:
+            // main.swift runs this on the main thread, so the menu bar UI can be
+            // touched synchronously without starting a run loop.
+            return MainActor.assumeIsolated { CLITools.dumpStatusMenu(paths: paths) }
         case .gui(let hidden, _):
             return runGUI(paths: paths, startHidden: hidden)
         }
@@ -48,7 +56,9 @@ public enum AppMain {
     private static func makePaths(for command: CommandLineCommand) -> AppPaths {
         let override: URL?
         switch command {
-        case .gui(_, let directory), .printSettings(let directory), .setLaunchAtLogin(_, let directory), .dumpMenu(let directory):
+        case .gui(_, let directory), .printSettings(let directory), .setLaunchAtLogin(_, let directory),
+             .setMarket(_, let directory), .setResolution(_, let directory), .dumpMenu(let directory),
+             .dumpStatusMenu(let directory):
             override = directory
         case .selfTest(let options):
             override = options.supportDirectory

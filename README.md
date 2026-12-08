@@ -9,7 +9,7 @@ the Mac wakes from sleep, and lets you force an update, save the current
 wallpaper or open the source page at any time.
 
 <p align="center">
-  <em>Menu bar: Bing Wallpaper</em>
+  <img src="docs/app-icon.png" width="140" alt="Bing Wallpaper for macOS icon">
 </p>
 
 ## Features
@@ -22,7 +22,8 @@ wallpaper or open the source page at any time.
 - **4K support** — picks Bing's `UHD` (3840×2160) or `Full HD` (1920×1080)
   variant based on your displays, or you can pin one.
 - **Market aware** — uses your locale's Bing market by default (`en-US`,
-  `zh-CN`, …), and can be overridden per launch or in the settings file.
+  `zh-CN`, …); change it with `BingWallpaper --set-market` (persisted) or edit
+  `settings.json`.
 - **Offline friendly** — downloads are cached in
   `~/Library/Application Support/BingWallpaperMac/wallpapers/`, so the current
   wallpaper keeps working and "Save Wallpaper" works without a network.
@@ -73,7 +74,7 @@ swift run BingWallpaper          # starts the menu bar app
 |---|---|
 | *Copyright / title line* | Opens the Bing page about the current image |
 | *Update Now* | Forces a fresh download and applies it immediately |
-| *Save Wallpaper…* | Saves the current image as JPEG to a location of your choice (the file is revealed in Finder) |
+| *Save Wallpaper…* | Saves the current image as JPEG to a location of your choice (the saved file is then opened) |
 | *Launch at Login* | Enables/disables a per-user LaunchAgent that starts the app at login |
 | *Sync Lock Screen* | Keeps a copy of the image for the lock screen; see [Lock screen](#lock-screen) |
 | *Quit Bing Wallpaper* | Stops the app (it also removes nothing else) |
@@ -92,7 +93,10 @@ BingWallpaper --print-wallpaper            # JSON: current desktop picture per d
 BingWallpaper --apply-wallpaper <file>     # apply a local image to every display
 BingWallpaper --print-settings             # JSON: persisted settings
 BingWallpaper --set-launch-at-login true|false
+BingWallpaper --set-market <code>          # persist en-US, zh-CN, auto, ...
+BingWallpaper --set-resolution auto|uhd|full-hd
 BingWallpaper --dump-menu                  # the menu bar menu as text
+BingWallpaper --dump-status-menu           # debug: dump the real NSMenu
 BingWallpaper --support-dir <path>         # isolate state (used by tests)
 BingWallpaper --help | --version
 ```
@@ -161,11 +165,12 @@ again when the wallpaper was changed by someone else or a display was added.
 ./scripts/smoke_test.sh  # end-to-end: network, cache, wallpaper apply + restore, GUI launch
 ```
 
-The unit tests cover the Bing client (URL building, JSON parsing, error
-handling), the image cache, settings persistence, the LaunchAgent plist, the
-lock screen service, menu construction and the update coordinator (with fake
+The unit tests (135 at the time of writing) cover the Bing client (URL
+building, JSON parsing, error handling, download fallbacks), the image cache,
+settings persistence, the LaunchAgent plist, the lock screen service, menu
+construction, model/CLI parsing and the update coordinator (with fake
 services). The smoke test is non-destructive: it snapshots the current desktop
-picture and restores it afterwards.
+picture, backs up any existing launch agent and restores both afterwards.
 
 ## Troubleshooting
 

@@ -23,7 +23,10 @@ public enum CommandLineCommand: Equatable {
     case applyWallpaperFile(String)
     case printSettings(supportDirectory: URL?)
     case setLaunchAtLogin(Bool, supportDirectory: URL?)
+    case setMarket(String, supportDirectory: URL?)
+    case setResolution(ImageResolution, supportDirectory: URL?)
     case dumpMenu(supportDirectory: URL?)
+    case dumpStatusMenu(supportDirectory: URL?)
 }
 
 public enum CommandLineError: Error, LocalizedError, Equatable {
@@ -58,7 +61,10 @@ public enum CommandLineOptions {
       --print-settings         Print the persisted settings as JSON.
       --set-launch-at-login <true|false>
                                Enable or disable the login LaunchAgent.
-      --dump-menu              Print the menu bar menu as text (no GUI).
+      --set-market <code>      Persist the Bing market (e.g. en-US, zh-CN, auto).
+      --set-resolution <kind>  Persist auto | uhd | full-hd.
+      --dump-menu              Print the menu bar menu contents as text (no GUI).
+      --dump-status-menu       Dump the real NSMenu built by the menu bar controller.
       --hidden                 Start without opening any window (default for login).
       -h, --help               Show this help.
       -v, --version            Show the version.
@@ -125,8 +131,20 @@ public enum CommandLineOptions {
                 default: throw CommandLineError.invalidValue(argument, raw)
                 }
                 setMode(.setLaunchAtLogin(enabled, supportDirectory: nil))
+            case "--set-market":
+                let raw = try takeValue(argument)
+                guard !raw.isEmpty else { throw CommandLineError.invalidValue(argument, raw) }
+                setMode(.setMarket(raw, supportDirectory: nil))
+            case "--set-resolution":
+                let raw = try takeValue(argument)
+                guard let resolution = ImageResolution(rawValue: raw) else {
+                    throw CommandLineError.invalidValue(argument, raw)
+                }
+                setMode(.setResolution(resolution, supportDirectory: nil))
             case "--dump-menu":
                 setMode(.dumpMenu(supportDirectory: nil))
+            case "--dump-status-menu":
+                setMode(.dumpStatusMenu(supportDirectory: nil))
             default:
                 throw CommandLineError.unknownOption(argument)
             }
@@ -143,8 +161,14 @@ public enum CommandLineOptions {
             return .printSettings(supportDirectory: supportDirectory)
         case .setLaunchAtLogin(let enabled, _):
             return .setLaunchAtLogin(enabled, supportDirectory: supportDirectory)
+        case .setMarket(let code, _):
+            return .setMarket(code, supportDirectory: supportDirectory)
+        case .setResolution(let resolution, _):
+            return .setResolution(resolution, supportDirectory: supportDirectory)
         case .dumpMenu:
             return .dumpMenu(supportDirectory: supportDirectory)
+        case .dumpStatusMenu:
+            return .dumpStatusMenu(supportDirectory: supportDirectory)
         case .help, .version, .printWallpaper, .applyWallpaperFile:
             return mode
         }

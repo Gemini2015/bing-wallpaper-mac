@@ -131,10 +131,21 @@ public final class AppController: NSObject, MenuBarActionHandling {
             if trigger != .manual,
                image.dayKey == settings.lastImageDayKey,
                let savedPath = settings.lastSavedWallpaperPath,
-               fileExists(savedPath),
-               isSavedWallpaperActive(savedPath) {
-                logger.info("Wallpaper is already up to date for \(image.dayKey)")
-                return
+               fileExists(savedPath) {
+                if isSavedWallpaperActive(savedPath) {
+                    logger.info("Wallpaper is already up to date for \(image.dayKey)")
+                    return
+                }
+                // Same image of the day, but the desktop picture was changed by
+                // something else (another app or the user): re-apply the cached
+                // file instead of downloading several megabytes again.
+                do {
+                    let result = try wallpaperService.applyAllScreens(imageURL: URL(fileURLWithPath: savedPath))
+                    logger.info("Re-applied cached wallpaper for \(image.dayKey) (verified: \(result.verified))")
+                    return
+                } catch {
+                    logger.warn("Could not re-apply the cached wallpaper, downloading it again: \(error.localizedDescription)")
+                }
             }
 
             let data = try await provider.downloadImageData(for: image)

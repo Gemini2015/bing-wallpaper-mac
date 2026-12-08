@@ -17,8 +17,11 @@ public enum SelfTest {
 
     public static func run(options: SelfTestOptions, paths: AppPaths, logger: Logging) async -> Int32 {
         var payload: [String: Any] = [:]
-        let market = BingMarket.resolve(options.market ?? "auto")
-        let resolution = ImageResolution.resolve(options.resolution ?? .auto, screenPixelWidth: widestScreenPixelWidth())
+        // Command line flags win; otherwise use the persisted settings so a
+        // configured market/resolution is honoured by the smoke test too.
+        let settings = SettingsStore(paths: paths).settings
+        let market = BingMarket.resolve(options.market ?? settings.market)
+        let resolution = ImageResolution.resolve(options.resolution ?? settings.resolution, screenPixelWidth: widestScreenPixelWidth())
 
         do {
             try paths.prepareDirectories()
