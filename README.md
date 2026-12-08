@@ -41,13 +41,12 @@ wallpaper or open the source page at any time.
 ## Build and run
 
 ```bash
-git clone <this repository> bing-wallpaper-mac
 cd bing-wallpaper-mac
 
 # Build build/BingWallpaper.app
 ./scripts/build_app.sh
 
-# Build and launch it (add --args after the script to forward flags)
+# Build and launch it (extra flags are forwarded to the app)
 ./scripts/run.sh
 ```
 
@@ -77,7 +76,7 @@ swift run BingWallpaper          # starts the menu bar app
 | *Save Wallpaper…* | Saves the current image as JPEG to a location of your choice (the saved file is then opened) |
 | *Launch at Login* | Enables/disables a per-user LaunchAgent that starts the app at login |
 | *Sync Lock Screen* | Keeps a copy of the image for the lock screen; see [Lock screen](#lock-screen) |
-| *Quit Bing Wallpaper* | Stops the app (it also removes nothing else) |
+| *Quit Bing Wallpaper* | Stops the app; the login item and cached images stay in place |
 
 While an update is running the menu shows "Updating…" and is disabled; problems
 are reported both as a notice and in the log.
@@ -124,8 +123,9 @@ binary from a terminal.
 ## Lock screen
 
 macOS has no public API to set a lock screen wallpaper separately: **the lock
-screen uses the desktop wallpaper** ([Apple support](https://support.apple.com/guide/mac-help/change-the-wallpaper-mchlp1904/mac)),
-so on macOS the lock screen follows the image automatically.
+screen uses the desktop wallpaper**, so on macOS the lock screen follows the
+image automatically. System Settings › Wallpaper only offers one picture for
+the desktop and lock screen (see the [Apple Mac User Guide](https://support.apple.com/guide/mac-help/welcome/mac)).
 
 The *Sync Lock Screen* toggle mirrors the Windows feature: when it is on, each
 new image is also copied to the app's `lock-screen/` directory and checked, and
