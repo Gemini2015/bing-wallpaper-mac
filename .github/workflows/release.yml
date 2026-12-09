@@ -51,19 +51,34 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          TAG="${{ github.ref_name }}"
           VERSION="${{ steps.package.outputs.version }}"
           ZIP="${{ steps.package.outputs.zip }}"
-          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
-          ARGS=(
-            "${{ github.ref_name }}"
-            "build/$ZIP"
-            "build/$ZIP.sha256"
-            --title "Bing Wallpaper for macOS $VERSION"
-            --verify-tag
-          )
-          if [[ -f "$NOTES" ]]; then
-            gh release create "${ARGS[@]}" --notes-file "$NOTES"
+          NOTES="docs/release-notes/${TAG}.md"
+          TITLE="Bing Wallpaper for macOS $VERSION"
+
+          # Re-running a failed job must be safe: update assets and notes when the
+          # release already exists instead of failing on "release exists".
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; updating its assets and notes."
+            gh release upload "$TAG" "build/$ZIP" "build/$ZIP.sha256" --clobber
+            if [[ -f "$NOTES" ]]; then
+              gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES"
+            else
+              gh release edit "$TAG" --title "$TITLE"
+            fi
           else
-            gh release create "${ARGS[@]}" --generate-notes
+            ARGS=(
+              "$TAG"
+              "build/$ZIP"
+              "build/$ZIP.sha256"
+              --title "$TITLE"
+              --verify-tag
+            )
+            if [[ -f "$NOTES" ]]; then
+              gh release create "${ARGS[@]}" --notes-file "$NOTES"
+            else
+              gh release create "${ARGS[@]}" --generate-notes
+            fi
           fi
-          gh release view "${{ github.ref_name }}" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$TAG" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
