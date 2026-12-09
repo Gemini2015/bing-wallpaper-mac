@@ -150,8 +150,62 @@ final class AppControllerTests: XCTestCase {
 
         await harness.controller.update(trigger: .manual)
 
-        XCTAssertEqual(harness.provider.downloadCallCount, 1)
+        XCTAssertEqual(harness.provider.fetchCallCount, 1, "Update Now must ask Bing again")
+        XCTAssertEqual(harness.provider.downloadCallCount, 1, "Update Now must download again")
         XCTAssertEqual(harness.wallpaper.appliedURLs.count, 1)
+        XCTAssertEqual(harness.notifier.successes.count, 1)
+    }
+
+    @MainActor
+    func testManualUpdateRequestedWhileAnotherUpdateRunsIsQueued() async throws {
+        let environment = makeTestEnvironment()
+        let harness = makeHarness(environment: environment)
+        let gate = TestGate()
+        harness.provider.gate = gate
+
+        let firstUpdate = Task { await harness.controller.update(trigger: .timer) }
+        await waitUntil("the timer update starts") { harness.provider.fetchCallCount == 1 }
+
+        // Clicking "Update Now" while the timer update is suspended must not be
+        // silently discarded: it is queued and runs after the current update.
+        await harness.controller.update(trigger: .manual)
+        XCTAssertEqual(
+            harness.provider.fetchCallCount,
+            1,
+            "the queued manual fetch must wait for the running update"
+        )
+
+        await gate.open()
+        await firstUpdate.value
+        await waitUntil("the queued manual update starts") { harness.provider.fetchCallCount == 2 }
+
+        XCTAssertEqual(harness.provider.fetchCallCount, 2)
+        XCTAssertEqual(harness.provider.downloadCallCount, 2)
+        XCTAssertEqual(harness.notifier.successes.count, 2)
+    }
+
+    @MainActor
+    func testUpdateNowMenuActionAlwaysFetchesEvenWhenTheImageIsAlreadyActive() async throws {
+        let environment = makeTestEnvironment()
+        let savedURL = environment.paths.path(forDayKey: "20261208")
+        try environment.write(TestData.jpegPayload(), to: savedURL)
+        let harness = makeHarness(environment: environment) { store in
+            store.update {
+                $0.lastImageDayKey = "20261208"
+                $0.lastSavedWallpaperPath = savedURL.path
+            }
+        }
+        harness.wallpaper.currentPaths = [savedURL.path]
+
+        // Exercise the real menu entry point, not just AppController.update().
+        harness.controller.menuDidRequestUpdate()
+        await waitUntil("the menu action downloads a fresh image") {
+            harness.provider.downloadCallCount == 1
+        }
+
+        XCTAssertEqual(harness.provider.fetchCallCount, 1, "Update Now must ask Bing again")
+        XCTAssertEqual(harness.provider.downloadCallCount, 1, "Update Now must download again")
+        XCTAssertEqual(harness.wallpaper.appliedURLs, [savedURL])
         XCTAssertEqual(harness.notifier.successes.count, 1)
     }
 

@@ -6,6 +6,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- "Update Now" clicked while another update was already running was silently
+  ignored. It is now queued and runs as soon as the in-flight update finishes;
+  a manual update always asks Bing again and re-downloads the image.
+
 ## [1.0.0] - 2026-12-09
 
 First public release: a native macOS port of

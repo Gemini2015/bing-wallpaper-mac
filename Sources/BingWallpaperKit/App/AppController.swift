@@ -37,6 +37,9 @@ public final class AppController: NSObject, MenuBarActionHandling {
     private var wakeObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var isUpdating = false
+    /// A manual "Update Now" clicked while another update is in flight. The
+    /// request is queued instead of dropped so a click can never be lost.
+    private var pendingManualUpdate = false
     private var didStart = false
     private var lastErrorMessage: String?
 
@@ -105,11 +108,23 @@ public final class AppController: NSObject, MenuBarActionHandling {
 
     // MARK: - Update flow
 
-    /// Fetches the image of the day and applies it unless it is already active.
+    /// Fetches the image of the day and applies it. A manual trigger (.manual)
+    /// never uses the "same image is already active" shortcut: it always asks
+    /// Bing again and downloads and applies the image, regardless of when the
+    /// previous update happened.
+    ///
     /// Exposed for tests; the menu, timer and launch paths all funnel through it.
     public func update(trigger: Trigger) async {
         guard !isUpdating else {
-            logger.debug("Ignoring \(trigger.rawValue) update: another update is in progress")
+            if trigger == .manual {
+                // The menu disables "Update Now" while an update runs, but a
+                // click can still race with a launch/timer/wake update. Queue
+                // it so the explicit request is never silently dropped.
+                pendingManualUpdate = true
+                logger.info("Update Now requested while an update is in progress; queued")
+            } else {
+                logger.debug("Ignoring \(trigger.rawValue) update: another update is in progress")
+            }
             return
         }
         isUpdating = true
@@ -118,6 +133,10 @@ public final class AppController: NSObject, MenuBarActionHandling {
         defer {
             isUpdating = false
             refreshMenu()
+            if pendingManualUpdate {
+                pendingManualUpdate = false
+                Task { [weak self] in await self?.update(trigger: .manual) }
+            }
         }
 
         let settings = settingsStore.settings

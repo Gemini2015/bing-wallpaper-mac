@@ -281,6 +281,32 @@ extension XCTestCase {
     }
 }
 
+// MARK: - Async test gate
+
+/// Lets a test keep an async fake suspended until it explicitly opens the gate.
+/// Used to reproduce the "Update Now clicked while another update is running"
+/// race deterministically.
+actor TestGate {
+    private var continuations: [CheckedContinuation<Void, Never>] = []
+    private var isOpen = false
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { continuation in
+            continuations.append(continuation)
+        }
+    }
+
+    func open() {
+        isOpen = true
+        let pending = continuations
+        continuations.removeAll()
+        for continuation in pending {
+            continuation.resume()
+        }
+    }
+}
+
 // MARK: - Recording logger
 
 /// Captures log lines so tests can assert that a failure was logged.
@@ -324,6 +350,8 @@ final class FakeImageProvider: ImageProviding, @unchecked Sendable {
     var imageData = TestData.jpegPayload()
     var fetchError: Error?
     var downloadError: Error?
+    /// Optional gate used by concurrency tests to keep a fetch in flight.
+    var gate: TestGate?
 
     var fetchCallCount: Int { lock.read { _fetchCallCount } }
     var downloadCallCount: Int { lock.read { _downloadCallCount } }
@@ -333,6 +361,7 @@ final class FakeImageProvider: ImageProviding, @unchecked Sendable {
 
     func fetchLatestImage(market: String, resolution: ImageResolution) async throws -> BingImage {
         recordFetch(market: market, resolution: resolution)
+        await gate?.wait()
         if let fetchError { throw fetchError }
         return image
     }
@@ -493,6 +522,30 @@ final class FakeSaver: WallpaperSaving {
     ) {
         calls.append(Call(sourceURL: sourceURL, suggestedName: suggestedName))
         completion(result)
+    }
+}
+
+// MARK: - Async polling
+
+@MainActor
+extension XCTestCase {
+    /// Polls `condition` from the main actor until it is true or the timeout
+    /// expires. Keeps UI-flow tests free of fixed sleeps.
+    func waitUntil(
+        _ description: String,
+        timeout: TimeInterval = 5,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        _ condition: @escaping () -> Bool
+    ) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() >= deadline {
+                XCTFail("Timed out waiting for \(description)", file: file, line: line)
+                return
+            }
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
     }
 }
 
