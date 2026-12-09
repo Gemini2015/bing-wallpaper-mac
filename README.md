@@ -229,9 +229,16 @@ request builds the package, runs the XCTest suite, assembles a universal
   new release, `docs/release-notes/vX.Y.Z.md`, then commit and push a tag:
 
   ```bash
+  git push origin main
   git tag -a v1.0.0 -m "Bing Wallpaper for macOS 1.0.0"
-  git push origin main v1.0.0
+  git push origin v1.0.0
   ```
+
+  Push `main` first and the tag afterwards: when the branch and the tag are
+  pushed in one `git push`, GitHub can process the tag event before the new
+  workflow exists on the default branch and skip the run. If that happens,
+  delete and re-push the tag (`git push --delete origin vX.Y.Z` followed by
+  `git push origin vX.Y.Z`) to trigger the release again.
 
   [`.github/workflows/release.yml`](.github/workflows/release.yml) verifies that
   the tag matches the version, runs the tests, builds the universal app,
