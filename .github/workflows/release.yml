@@ -1,0 +1,69 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish the GitHub release
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Verify the tag matches the app version
+        run: ./scripts/version.sh --check "$GITHUB_REF_NAME"
+
+      - name: Run unit tests
+        run: ./scripts/test.sh
+
+      - name: Build a universal app bundle
+        run: UNIVERSAL=1 ./scripts/build_app.sh
+
+      - name: Package the app
+        id: package
+        run: |
+          set -euo pipefail
+          VERSION="$(./scripts/version.sh)"
+          ZIP="BingWallpaper-${VERSION}-macos-universal.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/BingWallpaper.app "build/$ZIP"
+          (cd build && shasum -a 256 "$ZIP" > "$ZIP.sha256")
+          unzip -l "build/$ZIP" | tail -n 5
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.package.outputs.version }}"
+          ZIP="${{ steps.package.outputs.zip }}"
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          ARGS=(
+            "${{ github.ref_name }}"
+            "build/$ZIP"
+            "build/$ZIP.sha256"
+            --title "Bing Wallpaper for macOS $VERSION"
+            --verify-tag
+          )
+          if [[ -f "$NOTES" ]]; then
+            gh release create "${ARGS[@]}" --notes-file "$NOTES"
+          else
+            gh release create "${ARGS[@]}" --generate-notes
+          fi
+          gh release view "${{ github.ref_name }}" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,12 @@
 # Bing Wallpaper for macOS
 
+[![CI](https://github.com/Gemini2015/bing-wallpaper-mac/actions/workflows/ci.yml/badge.svg)](https://github.com/Gemini2015/bing-wallpaper-mac/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Gemini2015/bing-wallpaper-mac)](https://github.com/Gemini2015/bing-wallpaper-mac/releases/latest)
+
 Keep your desktop wallpaper up to date with Bing's image of the day — a native
 macOS port of the Windows application [`kompiuter/bing-wallpaper`](https://github.com/kompiuter/bing-wallpaper).
+Prebuilt universal (Apple silicon + Intel) releases are available on the
+[releases page](https://github.com/Gemini2015/bing-wallpaper-mac/releases).
 
 The app lives in the menu bar (no Dock icon), downloads Bing's image of the day
 and applies it to every connected display. It re-checks hourly, wakes up when
@@ -46,6 +51,9 @@ cd bing-wallpaper-mac
 # Build build/BingWallpaper.app
 ./scripts/build_app.sh
 
+# Build a universal (arm64 + x86_64) app, as used for releases
+UNIVERSAL=1 ./scripts/build_app.sh
+
 # Build and launch it (extra flags are forwarded to the app)
 ./scripts/run.sh
 ```
@@ -59,8 +67,10 @@ swift run BingWallpaper          # starts the menu bar app
 
 ## Install
 
-1. Build the app (`./scripts/build_app.sh`).
-2. Move `build/BingWallpaper.app` to `/Applications`.
+1. Download the latest universal build from the
+   [releases page](https://github.com/Gemini2015/bing-wallpaper-mac/releases), or
+   build it yourself with `./scripts/build_app.sh`.
+2. Move `BingWallpaper.app` to `/Applications`.
 3. Open it once. Because the app is only ad-hoc signed, macOS may ask you to
    confirm the first launch (System Settings → Privacy & Security → "Open
    Anyway"). If you prefer a fully notarized app, sign it with your own
@@ -172,6 +182,10 @@ construction, model/CLI parsing and the update coordinator (with fake
 services). The smoke test is non-destructive: it snapshots the current desktop
 picture, backs up any existing launch agent and restores both afterwards.
 
+The same checks run on GitHub Actions: every push to `main` and every pull
+request builds the package, runs the XCTest suite, assembles a universal
+`BingWallpaper.app` and exercises the CLI tools on a macOS runner.
+
 ## Troubleshooting
 
 - **The wallpaper changes back / flickers** — another wallpaper app is fighting
@@ -200,6 +214,30 @@ picture, backs up any existing launch agent and restores both afterwards.
 2. Turn off *Launch at Login* (or delete
    `~/Library/LaunchAgents/com.bingwallpaper.mac.launchagent.plist`).
 3. Delete `BingWallpaper.app` and `~/Library/Application Support/BingWallpaperMac`.
+
+## CI, versioning and releases
+
+- **CI** — [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on
+  pushes to `main` and on pull requests: version metadata check, XCTest suite,
+  universal app bundle, bundle verification and CLI smoke checks.
+- **Single source of truth** — the version lives in
+  `Sources/BingWallpaperKit/Core/Models.swift` (`AppInfo.version`).
+  `./scripts/version.sh` prints it, and
+  `./scripts/version.sh --check vX.Y.Z` verifies it against `Resources/Info.plist`
+  and the git tag. `build_app.sh` stamps it into the assembled bundle.
+- **Releasing** — bump `AppInfo.version`, add a `CHANGELOG.md` entry and, for a
+  new release, `docs/release-notes/vX.Y.Z.md`, then commit and push a tag:
+
+  ```bash
+  git tag -a v1.0.0 -m "Bing Wallpaper for macOS 1.0.0"
+  git push origin main v1.0.0
+  ```
+
+  [`.github/workflows/release.yml`](.github/workflows/release.yml) verifies that
+  the tag matches the version, runs the tests, builds the universal app,
+  packages it as `BingWallpaper-<version>-macos-universal.zip` with a SHA-256
+  checksum, and publishes a GitHub release. No secrets are required: the
+  workflow uses the repository's `GITHUB_TOKEN` with `contents: write`.
 
 ## License and credits
 
